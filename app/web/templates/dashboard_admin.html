@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Pharmacy PMS{% endblock %}
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-7xl mx-auto">
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+            <p class="text-black mt-2">Welcome, {{ current_user.username }}</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-blue-500">
+                <p class="text-black text-sm">Total Orders</p>
+                <p class="text-3xl font-bold mt-2">{{ total_orders or 0 }}</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-yellow-500">
+                <p class="text-black text-sm">Pending Orders</p>
+                <p class="text-3xl font-bold mt-2">{{ pending_orders or 0 }}</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-green-500">
+                <p class="text-black text-sm">Stock Items</p>
+                <p class="text-3xl font-bold mt-2">{{ stats.total_items or 0 }}</p>
+            </div>
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 border-red-500">
+                <p class="text-black text-sm">Low Stock</p>
+                <p class="text-3xl font-bold mt-2">{{ stats.low_stock_items or 0 }}</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg p-8 text-white">
+                <h2 class="text-2xl font-bold mb-4">Order Management</h2>
+                <div class="space-y-3">
+                    <a href="/web/admin/orders" class="block bg-white bg-opacity-20 rounded-lg p-4 hover:bg-opacity-30 transition">
+                        <h3 class="font-semibold">View All Orders</h3>
+                        <p class="text-sm opacity-90">Approve, reject, or fulfill orders</p>
+                    </a>
+                    <a href="/web/inventory/search" class="block bg-white bg-opacity-20 rounded-lg p-4 hover:bg-opacity-30 transition">
+                        <h3 class="font-semibold">Search Inventory</h3>
+                        <p class="text-sm opacity-90">Find items by code or name</p>
+                    </a>
+                </div>
+            </div>
+            <div class="bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg p-8 text-white">
+                <h2 class="text-2xl font-bold mb-4">Stock Management</h2>
+                <div class="space-y-3">
+                    <!-- Update Stock Levels option hidden as per request -->
+                    <!-- <a href="#" onclick="showUpdateStockModal(); return false;" class="block bg-white bg-opacity-20 rounded-lg p-4 hover:bg-opacity-30 transition">
+                        <h3 class="font-semibold">Update Stock Levels</h3>
+                        <p class="text-sm opacity-90">Add or adjust inventory quantities</p>
+                    </a> -->
+                    <a href="/web/locations" class="block bg-white bg-opacity-20 rounded-lg p-4 hover:bg-opacity-30 transition">
+                        <h3 class="font-semibold">Manage Locations</h3>
+                        <p class="text-sm opacity-90">View and organize storage locations</p>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-bold mb-4">Recent Orders</h2>
+            {% if recent_orders %}
+            <div class="overflow-x-auto">
+                <table class="min-w-full">
+                    <thead>
+                        <tr class="border-b">
+                            <th class="text-left py-3 px-4">Order ID</th>
+                            <th class="text-left py-3 px-4">User</th>
+                            <th class="text-left py-3 px-4">Status</th>
+                            <th class="text-left py-3 px-4">Items</th>
+                            <th class="text-left py-3 px-4">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in recent_orders %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="py-3 px-4">#{{ order.id }}</td>
+                            <td class="py-3 px-4">{{ order.user.username }}</td>
+                            <td class="py-3 px-4">
+                                <span class="px-2 py-1 rounded text-sm {% if order.status.value == 'PENDING' %}bg-yellow-100 text-yellow-800{% elif order.status.value == 'APPROVED' %}bg-green-100 text-green-800{% elif order.status.value == 'REJECTED' %}bg-red-100 text-red-800{% else %}bg-blue-100 text-blue-800{% endif %}">
+                                    {{ order.status.value }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4">{{ order.order_items|length }} items</td>
+                            <td class="py-3 px-4">{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-black text-center py-8">No orders yet</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<div id="updateStockModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center" style="z-index: 1000;">
+    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+        <h3 class="text-2xl font-bold mb-4">Update Stock</h3>
+        <form id="updateStockForm" onsubmit="updateStock(event)">
+            <div class="mb-4">
+                <label class="block text-black mb-2">Item</label>
+                <select id="itemSelect" name="item_code" required class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                    <option value="">Loading items...</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-black mb-2">Location</label>
+                <select id="locationSelect" name="location_code" required class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+                    <option value="">Loading locations...</option>
+                </select>
+            </div>
+            <div class="mb-4">
+                <label class="block text-black mb-2">Lot Number</label>
+                <input type="text" name="lot_no" required class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500" placeholder="e.g., LOT2024001">
+            </div>
+            <div class="mb-4">
+                <label class="block text-black mb-2">Quantity</label>
+                <input type="number" name="quantity" required min="0" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500" placeholder="0">
+            </div>
+            <div class="mb-4">
+                <label class="block text-black mb-2">Expiry Date</label>
+                <input type="date" name="expiry_date" required class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500">
+            </div>
+            <div class="flex gap-4">
+                <button type="submit" class="flex-1 bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600">
+                    Update Stock
+                </button>
+                <button type="button" onclick="hideUpdateStockModal()" class="flex-1 bg-gray-300 text-black px-6 py-2 rounded-lg hover:bg-gray-400">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function showUpdateStockModal() {
+    document.getElementById('updateStockModal').classList.remove('hidden');
+    document.getElementById('updateStockModal').classList.add('flex');
+}
+function hideUpdateStockModal() {
+    document.getElementById('updateStockModal').classList.add('hidden');
+    document.getElementById('updateStockModal').classList.remove('flex');
+}
+// Populate items and locations into selects
+async function populateItemLocationSelects() {
+    try {
+        const [itemsResp, locResp] = await Promise.all([
+            fetch('/web/api/items'),
+            fetch('/web/api/locations')
+        ]);
+        const items = itemsResp.ok ? await itemsResp.json() : [];
+        const locs = locResp.ok ? await locResp.json() : [];
+
+        const itemSelect = document.getElementById('itemSelect');
+        itemSelect.innerHTML = '<option value="">-- Select item --</option>';
+        items.forEach(it => {
+            const opt = document.createElement('option');
+            opt.value = it.item_code;
+            opt.textContent = `${it.name} (${it.item_code})`;
+            itemSelect.appendChild(opt);
+        });
+
+        const locSelect = document.getElementById('locationSelect');
+        locSelect.innerHTML = '<option value="">-- Select location --</option>';
+        locs.forEach(l => {
+            const opt = document.createElement('option');
+            opt.value = l.location_code;
+            opt.textContent = l.location_code;
+            locSelect.appendChild(opt);
+        });
+    } catch (err) {
+        console.error('Error populating selects', err);
+    }
+}
+
+// populate on load
+document.addEventListener('DOMContentLoaded', populateItemLocationSelects);
+async function updateStock(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = {
+        item_code: formData.get('item_code'),
+        location_code: formData.get('location_code'),
+        lot_no: formData.get('lot_no'),
+        quantity: parseInt(formData.get('quantity')),
+        expiry_date: formData.get('expiry_date')
+    };
+    try {
+        const response = await fetch('/web/api/stock/update', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (response.ok) {
+            alert('Stock updated successfully!');
+            hideUpdateStockModal();
+            location.reload();
+        } else {
+            alert('Error: ' + (result.detail || 'Failed to update stock'));
+        }
+    } catch (error) {
+        alert('Error updating stock: ' + error.message);
+    }
+}
+</script>
+{% endblock %}

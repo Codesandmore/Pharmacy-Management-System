@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="description" content="Pharmacy Management System - Inventory, Prescriptions & Location Management">
+    <title>{% block title %}Pharmacy PMS Lite{% endblock %}</title>
+    
+    <!-- Pico CSS for lightweight styling -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@1/css/pico.min.css">
+    
+    <!-- HTMX for progressive enhancement -->
+    <script src="https://unpkg.com/htmx.org@1.9.6"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="container-fluid" id="mainNav" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 4px 6px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 1000;">
+        <ul>
+            <li>
+                <strong>
+                    <a href="/" class="contrast" style="color: white; text-decoration: none; font-size: 1.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 1.5rem;">🏥</span>
+                        <span>Pharmacy PMS</span>
+                    </a>
+                </strong>
+            </li>
+            <li class="mobile-menu-toggle">
+                <button class="contrast outline" onclick="toggleMobileMenu()" aria-label="Toggle menu" style="padding: 0.5rem 1rem; border-color: white; color: white;">
+                    <span id="menuIcon">☰</span>
+                </button>
+            </li>
+        </ul>
+        <ul id="navMenu">
+            {% if current_user %}
+                <li>
+                    <a href="/web/dashboard" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                        <span>📊</span> Dashboard
+                    </a>
+                </li>
+                
+                {% if current_user.role.value == 'ADMIN' or current_user.role == 'ADMIN' %}
+                    <!-- ADMIN MENU -->
+                    <li>
+                        <a href="/web/admin/orders" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                            <span>📦</span> All Orders
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/web/inventory/search" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                            <span>🔍</span> Inventory
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/web/locations" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                            <span>📍</span> Stock Locations
+                        </a>
+                    </li>
+                {% else %}
+                    <!-- USER MENU -->
+                    <li>
+                        <a href="/web/catalog" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                            <span>💊</span> Medicine Catalog
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/web/orders/my" style="color: white; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; transition: background 0.3s; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='rgba(255,255,255,0.2)'" onmouseout="this.style.background='transparent'">
+                            <span>�</span> My Orders
+                        </a>
+                    </li>
+                {% endif %}
+                <li style="margin-left: auto;">
+                    <details class="dropdown" style="background: rgba(255,255,255,0.15); border-radius: 8px; padding: 0.5rem 1rem;">
+                        <summary style="color: white; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 1.25rem;">👤</span>
+                            <span style="font-weight: 600;">{{ current_user.username }}</span>
+                            {% if current_user.role.value == 'ADMIN' or current_user.role == 'ADMIN' %}
+                                <span style="background: rgba(255,215,0,0.3); color: #ffd700; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">ADMIN</span>
+                            {% else %}
+                                <span style="background: rgba(100,200,100,0.3); color: #90ee90; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">USER</span>
+                            {% endif %}
+                        </summary>
+                        <ul style="background: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-top: 0.5rem; min-width: 200px;">
+                            <li style="border-top: 1px solid #e5e7eb;">
+                                <a href="/web/logout" style="color: #ef4444; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.5rem; font-weight: 600;">
+                                    <span>🚪</span> Logout
+                                </a>
+                            </li>
+                        </ul>
+                    </details>
+                </li>
+            {% else %}
+                <li style="margin-left: auto;">
+                    <a href="/web/login" style="background: white; color: #667eea; padding: 0.75rem 1.5rem; border-radius: 8px; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; transition: all 0.3s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.2)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+                        <span>🔐</span> Login
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Flash Messages -->
+        {% if messages %}
+            {% for category, message in messages %}
+                <article class="alert alert-{{ category }}">
+                    {{ message }}
+                    <a href="#close" aria-label="Close" class="close" onclick="this.parentElement.remove()">×</a>
+                </article>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Page Header -->
+        {% block header %}{% endblock %}
+
+        <!-- Page Content -->
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="container" style="text-align: center; padding: 2rem 0; margin-top: 3rem; border-top: 1px solid var(--border-color);">
+        <small style="color: var(--text-muted);">
+            Pharmacy PMS Lite v0.1.0 | 
+            <a href="/docs" target="_blank">API Docs</a> | 
+            <a href="/health">Health Check</a>
+        </small>
+    </footer>
+
+    <!-- Custom JavaScript -->
+    <script src="/static/js/app.js"></script>
+    
+    <script>
+        // Mobile menu toggle
+        function toggleMobileMenu() {
+            const nav = document.getElementById('mainNav');
+            const menu = document.getElementById('navMenu');
+            const icon = document.getElementById('menuIcon');
+            
+            nav.classList.toggle('mobile-menu-open');
+            if (nav.classList.contains('mobile-menu-open')) {
+                menu.style.display = 'flex';
+                icon.textContent = '✕';
+            } else {
+                menu.style.display = '';
+                icon.textContent = '☰';
+            }
+        }
+        
+        // Close mobile menu on window resize
+        window.addEventListener('resize', function() {
+            if (window.innerWidth > 576) {
+                const nav = document.getElementById('mainNav');
+                const menu = document.getElementById('navMenu');
+                const icon = document.getElementById('menuIcon');
+                
+                if (nav) nav.classList.remove('mobile-menu-open');
+                if (menu) menu.style.display = '';
+                if (icon) icon.textContent = '☰';
+            }
+        });
+        
+        // Close menu when clicking outside
+        document.addEventListener('click', function(event) {
+            const nav = document.getElementById('mainNav');
+            const menu = document.getElementById('navMenu');
+            const toggleBtn = event.target.closest('.mobile-menu-toggle');
+            
+            if (!toggleBtn && !event.target.closest('#navMenu') && nav.classList.contains('mobile-menu-open')) {
+                toggleMobileMenu();
+            }
+        });
+    </script>
+    
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

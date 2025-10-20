@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Pharmacy PMS{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Welcome Header -->
+    <header style="margin-bottom: 2rem;">
+        <h1 style="color: var(--primary-color); margin-bottom: 0.5rem;">
+            Welcome back{% if current_user %}, {{ current_user.username }}{% endif %}! 👋
+        </h1>
+        <p style="color: var(--text-muted); margin: 0;">
+            Here's an overview of your pharmacy system
+        </p>
+    </header>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <article class="stats-card">
+            <header>
+                <h3>📦 Total Items</h3>
+            </header>
+            <div class="stats-number">{{ stats.total_items or 0 }}</div>
+            <small>Unique products in system</small>
+        </article>
+        
+        <article class="stats-card">
+            <header>
+                <h3>📊 Stock Lots</h3>
+            </header>
+            <div class="stats-number">{{ stats.total_lots or 0 }}</div>
+            <small>Active inventory lots</small>
+        </article>
+        
+        <article class="stats-card">
+            <header>
+                <h3>⚠️ Low Stock</h3>
+            </header>
+            <div class="stats-number text-warning">{{ stats.low_stock_items or 0 }}</div>
+            <small>Items needing attention</small>
+        </article>
+        
+        <article class="stats-card">
+            <header>
+                <h3>⏰ Expiring Soon</h3>
+            </header>
+            <div class="stats-number text-danger">{{ stats.expiring_soon or 0 }}</div>
+            <small>Within 30 days</small>
+        </article>
+    </div>
+    
+    <!-- Quick Actions -->
+    <section style="margin-bottom: 2rem;">
+        <h2 style="margin-bottom: 1rem;">⚡ Quick Actions</h2>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+            <a href="/web/inventory/search" role="button" class="secondary" style="margin: 0;">
+                🔍 Search Inventory
+            </a>
+            <a href="/web/locations" role="button" class="secondary" style="margin: 0;">
+                📍 Manage Locations
+            </a>
+            <a href="/web/prescriptions" role="button" class="secondary" style="margin: 0;">
+                💊 Prescriptions
+            </a>
+            {% if current_user and current_user.role in ['Admin', 'Pharmacist'] %}
+            <a href="/web/reports" role="button" class="secondary" style="margin: 0;">
+                📊 View Reports
+            </a>
+            {% endif %}
+        </div>
+    </section>
+    
+    <!-- Recent Activity -->
+    <section style="margin-bottom: 2rem;">
+        <h2 style="margin-bottom: 1rem;">📝 Recent Activity</h2>
+        <div 
+            hx-get="/web/api/recent-activity" 
+            hx-trigger="load, every 30s"
+            hx-indicator="#activity-loading"
+            style="min-height: 100px;"
+        >
+            <div id="activity-loading" class="htmx-indicator">
+                <article style="text-align: center; padding: 2rem;">
+                    <progress></progress>
+                    <p style="color: var(--text-muted); margin-top: 1rem;">Loading recent activity...</p>
+                </article>
+            </div>
+            <article style="text-align: center; padding: 2rem; background: var(--bg-light); border-radius: 0.5rem;">
+                <p style="color: var(--text-muted);">📊 Activity tracking will appear here</p>
+            </article>
+        </div>
+    </section>
+    
+    <!-- Alerts and Notifications -->
+    <section style="margin-bottom: 2rem;">
+        <h2 style="margin-bottom: 1rem;">🔔 System Alerts</h2>
+        <div 
+            hx-get="/web/api/alerts" 
+            hx-trigger="load, every 60s"
+            hx-indicator="#alerts-loading"
+            style="min-height: 100px;"
+        >
+            <div id="alerts-loading" class="htmx-indicator">
+                <article style="text-align: center; padding: 2rem;">
+                    <progress></progress>
+                    <p style="color: var(--text-muted); margin-top: 1rem;">Checking for alerts...</p>
+                </article>
+            </div>
+            <article style="text-align: center; padding: 2rem; background: var(--bg-light); border-radius: 0.5rem;">
+                <p style="color: var(--success-color); font-weight: 600;">✅ All systems operational</p>
+            </article>
+        </div>
+    </section>
+</div>
+
+<style>
+/* Dashboard specific responsive styles */
+@media (max-width: 576px) {
+    header h1 {
+        font-size: 1.5rem !important;
+    }
+    
+    section h2 {
+        font-size: 1.25rem !important;
+    }
+    
+    .grid[style*="minmax"] {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (min-width: 577px) and (max-width: 768px) {
+    .grid[style*="minmax"] {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-refresh stats every 5 minutes
+    setInterval(() => {
+        if (typeof htmx !== 'undefined') {
+            htmx.ajax('GET', '/web/api/dashboard-stats', {
+                target: '.stats-grid',
+                swap: 'outerHTML'
+            });
+        }
+    }, 300000);
+    
+    // Hide loading indicators after initial load
+    setTimeout(() => {
+        document.querySelectorAll('.htmx-indicator').forEach(el => {
+            el.style.display = 'none';
+        });
+    }, 2000);
+});
+</script>
+{% endblock %}

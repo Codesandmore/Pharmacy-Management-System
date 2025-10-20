@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+
+{% block title %}Place New Order - Pharmacy PMS{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Place New Order</h1>
+            <p class="text-black mt-2">Select medicines and add them to your order</p>
+        </div>
+
+        <!-- Order Form -->
+        <div class="bg-white rounded-lg shadow-md p-8">
+            <!-- Medicine Selection -->
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Add Medicine</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="md:col-span-2">
+                        <label for="medicineSelect" class="block text-sm font-medium text-black mb-2">Select Medicine</label>
+                        <select id="medicineSelect" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500" onchange="updateQuantityMax()">
+                            <option value="">-- Select a medicine --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="medicineQuantity" class="block text-sm font-medium text-black mb-2">
+                            Quantity <span id="maxQtyLabel" class="text-sm text-gray-600"></span>
+                        </label>
+                        <input 
+                            type="number" 
+                            id="medicineQuantity"
+                            min="1" 
+                            value="1"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500"
+                            style="background-color: white;"
+                        >
+                    </div>
+                </div>
+                <button 
+                    type="button"
+                    onclick="addMedicineToOrder()"
+                    class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition"
+                >
+                    Add to Order
+                </button>
+            </div>
+
+            <!-- Selected Medicines List -->
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold text-gray-900 mb-4">Order Items</h2>
+                <div id="orderItemsList" class="space-y-3">
+                    <p class="text-black text-center py-8">No items added yet. Select a medicine above to add.</p>
+                </div>
+            </div>
+
+            <!-- Order Notes -->
+            <div class="mb-6">
+                <label for="orderNotes" class="block text-sm font-medium text-black mb-2">
+                    Order Notes (optional)
+                </label>
+                <textarea 
+                    id="orderNotes"
+                    rows="3"
+                    placeholder="Any additional information about this order..."
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                ></textarea>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex gap-4">
+                <button 
+                    type="button"
+                    onclick="submitOrder()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition"
+                >
+                    Submit Order
+                </button>
+                <a 
+                    href="/web/dashboard" 
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-3 rounded-lg font-medium transition inline-block"
+                >
+                    Cancel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let availableMedicines = [];
+let orderItems = [];
+
+// Load available medicines
+async function loadMedicines() {
+    try {
+        const resp = await fetch('/web/api/items');
+        if (!resp.ok) throw new Error('Failed to load medicines');
+        availableMedicines = await resp.json();
+        
+        const select = document.getElementById('medicineSelect');
+        select.innerHTML = '<option value="">-- Select a medicine --</option>';
+        
+        availableMedicines.forEach(med => {
+            const opt = document.createElement('option');
+            opt.value = med.id;
+            opt.textContent = `${med.name}${med.form ? ' - ' + med.form : ''}${med.strength ? ' (' + med.strength + ')' : ''} [Stock: ${med.available_stock}]`;
+            opt.dataset.itemCode = med.item_code;
+            opt.dataset.name = med.name;
+            opt.dataset.availableStock = med.available_stock;
+            select.appendChild(opt);
+        });
+    } catch (err) {
+        console.error('Error loading medicines:', err);
+        alert('Failed to load medicines');
+    }
+}
+
+// Update quantity max when medicine is selected
+function updateQuantityMax() {
+    const select = document.getElementById('medicineSelect');
+    const quantityInput = document.getElementById('medicineQuantity');
+    const maxQtyLabel = document.getElementById('maxQtyLabel');
+    
+    if (!select.value) {
+        quantityInput.removeAttribute('max');
+        maxQtyLabel.textContent = '';
+        return;
+    }
+    
+    const selectedOption = select.options[select.selectedIndex];
+    const availableStock = parseInt(selectedOption.dataset.availableStock || 0);
+    
+    quantityInput.setAttribute('max', availableStock);
+    maxQtyLabel.textContent = `(max: ${availableStock})`;
+    
+    // Reset to 1 if current value exceeds available stock
+    if (parseInt(quantityInput.value) > availableStock) {
+        quantityInput.value = Math.min(1, availableStock);
+    }
+}
+
+// Add medicine to order
+function addMedicineToOrder() {
+    const select = document.getElementById('medicineSelect');
+    const quantityInput = document.getElementById('medicineQuantity');
+    
+    const itemId = select.value;
+    const quantity = parseInt(quantityInput.value);
+    
+    if (!itemId) {
+        alert('Please select a medicine');
+        return;
+    }
+    
+    if (quantity < 1) {
+        alert('Quantity must be at least 1');
+        return;
+    }
+    
+    const selectedOption = select.options[select.selectedIndex];
+    const availableStock = parseInt(selectedOption.dataset.availableStock || 0);
+    
+    // Check if already in order
+    const existingIndex = orderItems.findIndex(item => item.id === itemId);
+    const currentQtyInOrder = existingIndex >= 0 ? orderItems[existingIndex].quantity : 0;
+    const totalRequestedQty = currentQtyInOrder + quantity;
+    
+    // Validate against available stock
+    if (totalRequestedQty > availableStock) {
+        alert(`Cannot order ${totalRequestedQty} units. Only ${availableStock} units available in stock (you already have ${currentQtyInOrder} in this order).`);
+        return;
+    }
+    
+    if (existingIndex >= 0) {
+        orderItems[existingIndex].quantity += quantity;
+    } else {
+        orderItems.push({
+            id: itemId,
+            name: selectedOption.dataset.name,
+            displayName: selectedOption.textContent,
+            quantity: quantity,
+            availableStock: availableStock
+        });
+    }
+    
+    // Reset inputs
+    select.value = '';
+    quantityInput.value = 1;
+    
+    renderOrderItems();
+}
+
+// Render order items list
+function renderOrderItems() {
+    const container = document.getElementById('orderItemsList');
+    
+    if (orderItems.length === 0) {
+        container.innerHTML = '<p class="text-black text-center py-8">No items added yet. Select a medicine above to add.</p>';
+        return;
+    }
+    
+    container.innerHTML = orderItems.map((item, index) => `
+        <div class="border border-gray-200 rounded-lg p-4 flex items-center justify-between">
+            <div class="flex-1">
+                <h3 class="font-semibold text-gray-900">${item.displayName}</h3>
+                <p class="text-sm text-black">Quantity: ${item.quantity}</p>
+            </div>
+            <button 
+                type="button"
+                onclick="removeItem(${index})"
+                class="text-red-600 hover:text-red-800 font-medium"
+            >
+                Remove
+            </button>
+        </div>
+    `).join('');
+}
+
+// Remove item from order
+function removeItem(index) {
+    orderItems.splice(index, 1);
+    renderOrderItems();
+}
+
+// Submit order
+async function submitOrder() {
+    if (orderItems.length === 0) {
+        alert('Please add at least one medicine to your order');
+        return;
+    }
+    
+    const notes = document.getElementById('orderNotes').value;
+    
+    // Build form data
+    const formData = new FormData();
+    formData.append('notes', notes);
+    
+    orderItems.forEach(item => {
+        formData.append(`quantity_${item.id}`, item.quantity);
+    });
+    
+    try {
+        const resp = await fetch('/web/api/orders/create', {
+            method: 'POST',
+            body: formData,
+            redirect: 'manual'  // Handle redirects manually to check for errors
+        });
+        
+        if (resp.type === 'opaqueredirect' || resp.status === 302) {
+            // Successful redirect
+            alert('Order submitted successfully!');
+            window.location.href = '/web/orders/my';
+        } else if (resp.ok) {
+            // Also handle direct success
+            alert('Order submitted successfully!');
+            window.location.href = '/web/orders/my';
+        } else {
+            // Error response - could be HTML error page
+            const contentType = resp.headers.get('content-type');
+            if (contentType && contentType.includes('text/html')) {
+                // Open error page in new window or replace current page
+                const errorHtml = await resp.text();
+                document.open();
+                document.write(errorHtml);
+                document.close();
+            } else {
+                const error = await resp.text();
+                alert('Failed to submit order: ' + error);
+            }
+        }
+    } catch (err) {
+        console.error('Error submitting order:', err);
+        alert('Failed to submit order');
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', loadMedicines);
+</script>
+{% endblock %}

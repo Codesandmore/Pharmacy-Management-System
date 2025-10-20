@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Orders - Admin - Pharmacy PMS{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Manage All Orders</h1>
+            <p class="text-black mt-2">Approve, reject, or fulfill medicine orders</p>
+        </div>
+
+        <!-- Filter Dropdown -->
+        <div class="mb-6">
+            <label for="statusFilter" class="block text-sm font-medium text-black mb-2">Filter by Status:</label>
+            <select id="statusFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 bg-white" style="min-width: 200px;">
+                <option value="all">All Orders</option>
+                <option value="PENDING">Pending</option>
+                <option value="APPROVED">Approved</option>
+                <option value="FULFILLED">Fulfilled</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="CANCELLED">Cancelled</option>
+            </select>
+        </div>
+
+        <!-- Orders List -->
+        <div class="space-y-4" id="ordersList">
+            {% for order in orders %}
+            <div class="order-card bg-white rounded-lg shadow-md p-6 border-l-4 
+                {% if order.status.value == 'PENDING' %}border-yellow-500
+                {% elif order.status.value == 'APPROVED' %}border-green-500
+                {% elif order.status.value == 'REJECTED' %}border-red-500
+                {% elif order.status.value == 'CANCELLED' %}border-gray-500
+                {% else %}border-blue-500{% endif %}"
+                data-status="{{ order.status.value }}">
+                
+                <!-- Order Header -->
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            Order #{{ order.id }}
+                        </h3>
+                        <p class="text-sm text-black">
+                            By <span class="font-medium">{{ order.user.username }}</span> on {{ order.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        </p>
+                    </div>
+                    
+                    <span class="px-4 py-2 rounded-full text-sm font-medium
+                        {% if order.status.value == 'PENDING' %}bg-yellow-100 text-yellow-800
+                        {% elif order.status.value == 'APPROVED' %}bg-green-100 text-green-800
+                        {% elif order.status.value == 'REJECTED' %}bg-red-100 text-red-800
+                        {% elif order.status.value == 'CANCELLED' %}bg-gray-100 text-gray-800
+                        {% else %}bg-blue-100 text-blue-800{% endif %}">
+                        {{ order.status.value }}
+                    </span>
+                </div>
+
+                <!-- Order Items -->
+                <div class="mb-4">
+                    <h4 class="text-sm font-medium text-black mb-2">Requested Items:</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {% for order_item in order.order_items %}
+                        <div class="flex items-center justify-between text-sm bg-gray-50 p-3 rounded">
+                            <div>
+                                <span class="font-medium">{{ order_item.item.name }}</span>
+                                {% if order_item.item.strength %}
+                                <span class="text-black text-xs"> ({{ order_item.item.strength }})</span>
+                                {% endif %}
+                                {% if order_item.notes %}
+                                <br><span class="text-black text-xs">{{ order_item.notes }}</span>
+                                {% endif %}
+                            </div>
+                            <span class="text-black font-semibold">{{ order_item.quantity }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Order Notes -->
+                {% if order.notes %}
+                <div class="mb-4 bg-blue-50 border border-blue-200 rounded p-3">
+                    <h4 class="text-sm font-medium text-blue-800 mb-1">Order Notes:</h4>
+                    <p class="text-sm text-blue-700">{{ order.notes }}</p>
+                </div>
+                {% endif %}
+
+                <!-- Admin Actions -->
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    {% if order.status.value == 'PENDING' %}
+                    <div class="flex gap-3">
+                        <form method="POST" action="/web/api/admin/orders/{{ order.id }}/approve" class="inline">
+                            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium transition">
+                                ✅ Approve
+                            </button>
+                        </form>
+                        
+                        <form method="POST" action="/web/api/admin/orders/{{ order.id }}/reject" class="inline">
+                            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition" onclick="return confirm('Are you sure you want to reject this order?')">
+                                ❌ Reject
+                            </button>
+                        </form>
+                    </div>
+                    
+                    {% elif order.status.value == 'APPROVED' %}
+                    <div class="flex gap-3">
+                        <form method="POST" action="/web/api/admin/orders/{{ order.id }}/fulfill" class="inline">
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition">
+                                ✨ Mark as Fulfilled
+                            </button>
+                        </form>
+                        
+                        <form method="POST" action="/web/api/admin/orders/{{ order.id }}/reject" class="inline">
+                            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition" onclick="return confirm('Are you sure you want to reject this order?')">
+                                ❌ Reject
+                            </button>
+                        </form>
+                    </div>
+                    
+                    {% elif order.status.value == 'FULFILLED' %}
+                    <div class="text-sm text-black">
+                        ✅ Order completed on {{ order.fulfilled_at.strftime('%B %d, %Y at %I:%M %p') }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Status Timeline -->
+                {% if order.approved_at %}
+                <div class="mt-3 text-xs text-black">
+                    {% if order.status.value == 'REJECTED' %}
+                    ❌ Rejected on {{ order.approved_at.strftime('%B %d, %Y at %I:%M %p') }}
+                    {% else %}
+                    ✅ Approved on {{ order.approved_at.strftime('%B %d, %Y at %I:%M %p') }}
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not orders %}
+        <div class="bg-white rounded-lg shadow-md p-12 text-center">
+            <div class="text-gray-400 text-6xl mb-4">📦</div>
+            <h3 class="text-xl font-semibold text-gray-900 mb-2">No Orders Yet</h3>
+            <p class="text-black">Orders will appear here when users place them</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Filter functionality with dropdown
+const statusFilter = document.getElementById('statusFilter');
+const orderCards = document.querySelectorAll('.order-card');
+
+statusFilter.addEventListener('change', function() {
+    const status = this.value;
+    
+    // Filter orders
+    orderCards.forEach(card => {
+        if (status === 'all' || card.getAttribute('data-status') === status) {
+            card.style.display = 'block';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+});
+</script>
+{% endblock %}

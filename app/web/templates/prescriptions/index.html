@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}Prescriptions - Pharmacy PMS{% endblock %}
+
+{% block content %}
+<div class="container">
+    <header>
+        <hgroup>
+            <h1>Prescription Management</h1>
+            <p>Process prescriptions and manage medication dispensing</p>
+        </hgroup>
+        <div class="header-actions">
+            <button 
+                class="contrast"
+                hx-get="/web/api/prescriptions/new"
+                hx-target="#prescription-modal-content"
+                onclick="document.getElementById('prescription-modal').showModal()"
+            >
+                + New Prescription
+            </button>
+        </div>
+    </header>
+    
+    <!-- Prescription Search -->
+    <section>
+        <form 
+            hx-get="/web/api/prescriptions/search" 
+            hx-target="#prescription-results"
+            hx-indicator="#search-loading"
+            hx-trigger="submit, keyup delay:500ms from:input[name='search']"
+        >
+            <div class="grid">
+                <input 
+                    type="search" 
+                    name="search" 
+                    placeholder="Search by prescription ID, patient name, or prescriber..."
+                    value="{{ request.query_params.get('search', '') }}"
+                >
+                <select name="status">
+                    <option value="">All Statuses</option>
+                    <option value="Pending" {% if request.query_params.get('status') == 'Pending' %}selected{% endif %}>
+                        Pending
+                    </option>
+                    <option value="InProgress" {% if request.query_params.get('status') == 'InProgress' %}selected{% endif %}>
+                        In Progress
+                    </option>
+                    <option value="ReadyForPickup" {% if request.query_params.get('status') == 'ReadyForPickup' %}selected{% endif %}>
+                        Ready for Pickup
+                    </option>
+                    <option value="Dispensed" {% if request.query_params.get('status') == 'Dispensed' %}selected{% endif %}>
+                        Dispensed
+                    </option>
+                    <option value="Cancelled" {% if request.query_params.get('status') == 'Cancelled' %}selected{% endif %}>
+                        Cancelled
+                    </option>
+                </select>
+                <input 
+                    type="date" 
+                    name="date_from" 
+                    value="{{ request.query_params.get('date_from', '') }}"
+                    title="From Date"
+                >
+                <input 
+                    type="date" 
+                    name="date_to" 
+                    value="{{ request.query_params.get('date_to', '') }}"
+                    title="To Date"
+                >
+                <button type="submit">Search</button>
+            </div>
+        </form>
+        
+        <div id="search-loading" class="htmx-indicator">
+            <progress></progress>
+        </div>
+    </section>
+    
+    <!-- Quick Stats -->
+    <section>
+        <div class="grid">
+            <article class="stats-card">
+                <header>
+                    <h3>Pending</h3>
+                </header>
+                <div 
+                    class="stats-number text-warning"
+                    hx-get="/web/api/prescriptions/stats/pending"
+                    hx-trigger="load, every 30s"
+                >
+                    Loading...
+                </div>
+                <small>Awaiting processing</small>
+            </article>
+            
+            <article class="stats-card">
+                <header>
+                    <h3>In Progress</h3>
+                </header>
+                <div 
+                    class="stats-number text-info"
+                    hx-get="/web/api/prescriptions/stats/in-progress"
+                    hx-trigger="load, every 30s"
+                >
+                    Loading...
+                </div>
+                <small>Being prepared</small>
+            </article>
+            
+            <article class="stats-card">
+                <header>
+                    <h3>Ready</h3>
+                </header>
+                <div 
+                    class="stats-number text-success"
+                    hx-get="/web/api/prescriptions/stats/ready"
+                    hx-trigger="load, every 30s"
+                >
+                    Loading...
+                </div>
+                <small>Ready for pickup</small>
+            </article>
+            
+            <article class="stats-card">
+                <header>
+                    <h3>Today</h3>
+                </header>
+                <div 
+                    class="stats-number text-primary"
+                    hx-get="/web/api/prescriptions/stats/today"
+                    hx-trigger="load, every 30s"
+                >
+                    Loading...
+                </div>
+                <small>Dispensed today</small>
+            </article>
+        </div>
+    </section>
+    
+    <!-- Prescription Results -->
+    <section id="prescription-results">
+        <!-- Initial load -->
+        <div 
+            hx-get="/web/api/prescriptions/search"
+            hx-trigger="load"
+            hx-indicator="#initial-loading"
+        >
+            <div id="initial-loading" class="htmx-indicator">
+                <progress></progress>
+                <p>Loading prescriptions...</p>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Workflow Guide -->
+    <section>
+        <details>
+            <summary>Prescription Workflow Guide</summary>
+            <div class="workflow-content">
+                <h4>Standard Prescription Process:</h4>
+                <ol>
+                    <li><strong>Intake</strong> - Enter prescription details</li>
+                    <li><strong>Verification</strong> - Pharmacist reviews and approves</li>
+                    <li><strong>Preparation</strong> - Technician prepares medication</li>
+                    <li><strong>Final Check</strong> - Pharmacist final verification</li>
+                    <li><strong>Dispensing</strong> - Patient pickup and counseling</li>
+                </ol>
+                
+                <h4>Status Definitions:</h4>
+                <ul>
+                    <li><span class="badge badge-warning">Pending</span> - Awaiting pharmacist verification</li>
+                    <li><span class="badge badge-info">In Progress</span> - Being prepared by technician</li>
+                    <li><span class="badge badge-success">Ready</span> - Ready for patient pickup</li>
+                    <li><span class="badge badge-primary">Dispensed</span> - Completed transaction</li>
+                    <li><span class="badge badge-danger">Cancelled</span> - Prescription cancelled</li>
+                </ul>
+            </div>
+        </details>
+    </section>
+</div>
+
+<!-- Prescription Modal -->
+<dialog id="prescription-modal">
+    <article>
+        <header>
+            <button 
+                aria-label="Close" 
+                rel="prev" 
+                onclick="document.getElementById('prescription-modal').close()"
+            ></button>
+            <h3>Prescription Details</h3>
+        </header>
+        <div id="prescription-modal-content">
+            <!-- Content loaded via HTMX -->
+        </div>
+    </article>
+</dialog>
+
+<style>
+.header-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+.workflow-content {
+    padding: 1rem;
+    background: var(--card-background-color);
+    border-radius: var(--border-radius);
+    margin-top: 1rem;
+}
+
+.workflow-content h4 {
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+.workflow-content h4:first-child {
+    margin-top: 0;
+}
+
+.workflow-content ol, .workflow-content ul {
+    margin-left: 1rem;
+}
+
+.workflow-content .badge {
+    display: inline-block;
+    margin-right: 0.5rem;
+}
+
+@media (max-width: 768px) {
+    .header-actions {
+        margin-top: 1rem;
+    }
+    
+    header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+</style>
+
+<script>
+// Auto-refresh pending prescriptions every minute
+setInterval(() => {
+    htmx.ajax('GET', '/web/api/prescriptions/stats/pending', {
+        target: '[hx-get="/web/api/prescriptions/stats/pending"]'
+    });
+    htmx.ajax('GET', '/web/api/prescriptions/stats/in-progress', {
+        target: '[hx-get="/web/api/prescriptions/stats/in-progress"]'
+    });
+    htmx.ajax('GET', '/web/api/prescriptions/stats/ready', {
+        target: '[hx-get="/web/api/prescriptions/stats/ready"]'
+    });
+}, 60000);
+</script>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders - Pharmacy PMS{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Header -->
+        <div class="mb-8 flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900">My Orders</h1>
+                <p class="text-black mt-2">Track your medicine orders</p>
+            </div>
+            <a href="/web/orders/new" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                📝 Place New Order
+            </a>
+        </div>
+
+        <!-- Orders List -->
+        <div class="space-y-4">
+            {% for order in orders %}
+            <div class="bg-white rounded-lg shadow-md p-6 border-l-4 
+                {% if order.status.value == 'PENDING' %}border-yellow-500
+                {% elif order.status.value == 'APPROVED' %}border-green-500
+                {% elif order.status.value == 'REJECTED' %}border-red-500
+                {% else %}border-blue-500{% endif %}">
+                
+                <!-- Order Header -->
+                <div class="flex items-start justify-between mb-4">
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-gray-900">
+                            Order #{{ order.id }}
+                        </h3>
+                        <p class="text-sm text-black">
+                            Placed on {{ order.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        </p>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <span class="px-4 py-2 rounded-full text-sm font-medium
+                            {% if order.status.value == 'PENDING' %}bg-yellow-100 text-yellow-800
+                            {% elif order.status.value == 'APPROVED' %}bg-green-100 text-green-800
+                            {% elif order.status.value == 'REJECTED' %}bg-red-100 text-red-800
+                            {% elif order.status.value == 'CANCELLED' %}bg-gray-100 text-gray-800
+                            {% else %}bg-blue-100 text-blue-800{% endif %}">
+                            {{ order.status.value }}
+                        </span>
+                        
+                        <!-- Cancel Button (only for PENDING and APPROVED orders) -->
+                        {% if order.status.value in ['PENDING', 'APPROVED'] %}
+                        <form method="post" action="/web/api/orders/{{ order.id }}/cancel" style="display: inline;">
+                            <button 
+                                type="submit" 
+                                onclick="return confirm('Are you sure you want to cancel this order?{% if order.status.value == 'APPROVED' %} Reserved stock will be released back.{% endif %}')"
+                                class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
+                            >
+                                ✕ Cancel Order
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Order Items -->
+                <div class="mb-4">
+                    <h4 class="text-sm font-medium text-black mb-2">Items:</h4>
+                    <div class="space-y-2">
+                        {% for order_item in order.order_items %}
+                        <div class="flex items-center justify-between text-sm bg-gray-50 p-3 rounded">
+                            <div>
+                                <span class="font-medium">{{ order_item.item.name }}</span>
+                                {% if order_item.notes %}
+                                <span class="text-black"> - {{ order_item.notes }}</span>
+                                {% endif %}
+                            </div>
+                            <span class="text-black">Qty: {{ order_item.quantity }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Order Notes -->
+                {% if order.notes %}
+                <div class="mb-4">
+                    <h4 class="text-sm font-medium text-black mb-1">Notes:</h4>
+                    <p class="text-sm text-black">{{ order.notes }}</p>
+                </div>
+                {% endif %}
+
+                <!-- Status Timeline -->
+                {% if order.approved_at or order.fulfilled_at %}
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <div class="text-xs text-black space-y-1">
+                        {% if order.approved_at %}
+                        <p>
+                            {% if order.status.value == 'REJECTED' %}
+                            ❌ Rejected on {{ order.approved_at.strftime('%B %d, %Y at %I:%M %p') }}
+                            {% else %}
+                            ✅ Approved on {{ order.approved_at.strftime('%B %d, %Y at %I:%M %p') }}
+                            {% endif %}
+                        </p>
+                        {% endif %}
+                        {% if order.fulfilled_at %}
+                        <p>✨ Fulfilled on {{ order.fulfilled_at.strftime('%B %d, %Y at %I:%M %p') }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not orders %}
+        <div class="bg-white rounded-lg shadow-md p-12 text-center">
+            <div class="text-gray-400 text-6xl mb-4">📋</div>
+            <h3 class="text-xl font-semibold text-gray-900 mb-2">No Orders Yet</h3>
+            <p class="text-black mb-6">You haven't placed any orders</p>
+            <a href="/web/orders/new" class="inline-block bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition">
+                Place Your First Order
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Inventory Search - Pharmacy PMS{% endblock %}
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="max-w-7xl mx-auto">
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Inventory Search</h1>
+            <p class="text-black mt-2">Search and view stock levels</p>
+        </div>
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input 
+                    type="search" 
+                    id="searchInput"
+                    placeholder="Search by item code or name..."
+                    class="px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500"
+                    oninput="searchStock()"
+                >
+                <select 
+                    id="sortSelect"
+                    class="px-4 py-2 border rounded-lg focus:outline-none focus:border-blue-500"
+                    onchange="searchStock()">
+                    <option value="">Sort by Name (A-Z)</option>
+                    <option value="stock_high">Stock (High to Low)</option>
+                    <option value="stock_low">Stock (Low to High)</option>
+                    <option value="low_stock_first">Low Stock First</option>
+                    <option value="out_of_stock_first">Out of Stock First</option>
+                </select>
+                <button 
+                    onclick="searchStock()"
+                    class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600">
+                    Search
+                </button>
+            </div>
+        </div>
+        <div id="search-results" class="mb-6">
+            <p class="text-black text-center py-8">Enter a search term or click Search to view all items</p>
+        </div>
+        <div id="item-details"></div>
+    </div>
+</div>
+<script>
+let searchTimeout;
+function searchStock() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(async () => {
+        const query = document.getElementById('searchInput').value;
+        const sort = document.getElementById('sortSelect').value;
+        try {
+            const response = await fetch(`/web/api/stock/search?q=${encodeURIComponent(query)}&sort=${encodeURIComponent(sort)}`);
+            const html = await response.text();
+            document.getElementById('search-results').innerHTML = html;
+        } catch (error) {
+            console.error('Search error:', error);
+            document.getElementById('search-results').innerHTML = '<p class="text-red-500 text-center py-8">Error loading results</p>';
+        }
+    }, 300);
+}
+
+async function viewDetails(itemId) {
+    try {
+        const response = await fetch(`/web/api/stock/${itemId}/details`);
+        const html = await response.text();
+        document.getElementById('item-details').innerHTML = html;
+        document.getElementById('item-details').scrollIntoView({ behavior: 'smooth' });
+    } catch (error) {
+        console.error('Error loading details:', error);
+        alert('Error loading item details');
+    }
+}
+
+async function adjustStock(itemId) {
+    try {
+        const response = await fetch(`/web/api/stock/${itemId}/adjust`);
+        const html = await response.text();
+        document.getElementById('item-details').innerHTML = html;
+        document.getElementById('item-details').scrollIntoView({ behavior: 'smooth' });
+    } catch (error) {
+        console.error('Error loading adjust form:', error);
+        alert('Error loading adjust form');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    searchStock();
+});
+</script>
+{% endblock %}
